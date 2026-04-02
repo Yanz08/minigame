@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Tongkrongan Game Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+body {
+  margin:0;
+  font-family:'Poppins',sans-serif;
+  background: radial-gradient(circle at top, #1a1a2e, #0f0f1a);
+  color:white;
+  text-align:center;
+  overflow-x:hidden;
+}
+
+h1 { margin-top:20px; }
+
+.container {
+  max-width:900px;
+  margin:auto;
+  padding:20px;
+}
+
+input, button {
+  padding:12px;
+  margin:10px;
+  border-radius:10px;
+  border:none;
+  font-size:16px;
+}
+
+button {
+  background:linear-gradient(45deg,#00adb5,#00ffcc);
+  color:#000;
+  font-weight:bold;
+  cursor:pointer;
+  transition:0.3s;
+}
+button:hover { transform:scale(1.05); }
+
+.hidden { display:none; }
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(70px,1fr));
+  gap:12px;
+  margin-top:20px;
+}
+
+.card-game {
+  width:100%;
+  aspect-ratio:1;
+  perspective:1000px;
+}
+
+.inner {
+  width:100%;
+  height:100%;
+  position:relative;
+  transform-style:preserve-3d;
+  transition:transform 0.6s cubic-bezier(.4,2,.3,1);
+}
+
+.flipped .inner { transform:rotateY(180deg); }
+
+.front,.back {
+  position:absolute;
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:12px;
+  font-size:24px;
+  backface-visibility:hidden;
+}
+
+.front {
+  background:rgba(255,255,255,0.05);
+  backdrop-filter:blur(10px);
+}
+
+.back {
+  background:#00adb5;
+  transform:rotateY(180deg);
+}
+
+.matched .back {
+  background:#00ff99;
+  box-shadow:0 0 20px #00ff99;
+}
+
+.shake { animation:shake .3s; }
+@keyframes shake {
+  0%{transform:translateX(0)}
+  25%{transform:translateX(-6px)}
+  50%{transform:translateX(6px)}
+  75%{transform:translateX(-6px)}
+  100%{transform:translateX(0)}
+}
+
+#levelText {
+  font-size:22px;
+  margin-top:10px;
+}
+
+/* PARTICLES */
+canvas {
+  position:fixed;
+  top:0;left:0;
+  z-index:-1;
+}
+
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="container">
+<h1>🎮 Tongkrongan Mager 🎮</h1>
+
+<div id="login">
+  <h2>Login 😎</h2>
+  <input type="text" id="namaInput" placeholder="Nama...">
+  <br>
+  <button onclick="login()">Masuk</button>
+  <p id="error" style="color:red"></p>
+</div>
+
+<div id="greeting" class="hidden">
+  <h2 id="sapaan"></h2>
+  <button onclick="mulaiGame()">Mulai</button>
+</div>
+
+<div id="game" class="hidden">
+  <h2 id="levelText"></h2>
+  <div class="grid" id="grid"></div>
+</div>
+</div>
+
+<script>
+
+// PARTICLE BACKGROUND
+const canvas = document.getElementById("bg");
+const ctx = canvas.getContext("2d");
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let particles = [];
+for(let i=0;i<60;i++){
+  particles.push({
+    x:Math.random()*canvas.width,
+    y:Math.random()*canvas.height,
+    r:Math.random()*2,
+    dx:(Math.random()-0.5),
+    dy:(Math.random()-0.5)
+  });
+}
+
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#00adb5";
+  particles.forEach(p=>{
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+    p.x+=p.dx;
+    p.y+=p.dy;
+
+    if(p.x<0||p.x>canvas.width) p.dx*=-1;
+    if(p.y<0||p.y>canvas.height) p.dy*=-1;
+  });
+  requestAnimationFrame(animate);
+}
+animate();
+
+// GAME LOGIC
+const users = {
+  "cetok":"dolet","adrian":"sulantra","yansu":"subagia",
+  "tu wira":"edi","dek adi":"daya","wisnu":"wisnu aja deh",
+  "nanda":"nanda","dek wira":"sukadana","mang wira":"sukadana",
+  "denesa":"ampun de","genta":"siapa ya","dewa tresna":"kader ya?",
+  "man trisna":"godog","man satya":"man","eky":"suda","putra":"arsa"
+};
+
+let level=1, cards=[], flippedCards=[], lockBoard=true;
+const emojis=["😂","🔥","😎","👻","💀","🍜","🚀","🎯","🐸","⚡"];
+
+function login(){
+  let n=document.getElementById("namaInput").value.toLowerCase();
+  if(users[n]){
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("greeting").classList.remove("hidden");
+    document.getElementById("sapaan").innerText=`Halo ${n}, anaknya ${users[n]} 😎`;
+  } else document.getElementById("error").innerText="Nama tidak terdaftar";
+}
+
+function mulaiGame(){
+  document.getElementById("greeting").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  level=1;
+  initGame();
+}
+
+function initGame(){
+  flippedCards=[];
+  lockBoard=true;
+  document.getElementById("levelText").innerText=`Level ${level}`;
+
+  let selected=emojis.slice(0,level+1);
+  cards=[...selected,...selected].sort(()=>0.5-Math.random());
+
+  const grid=document.getElementById("grid");
+  grid.innerHTML="";
+
+  cards.forEach(e=>{
+    const card=document.createElement("div");
+    card.classList.add("card-game","flipped");
+    card.dataset.value=e;
+
+    const inner=document.createElement("div");
+    inner.classList.add("inner");
+
+    const front=document.createElement("div");
+    front.classList.add("front");
+    front.innerText="?";
+
+    const back=document.createElement("div");
+    back.classList.add("back");
+    back.innerText=e;
+
+    inner.append(front,back);
+    card.appendChild(inner);
+    card.onclick=()=>flipCard(card);
+    grid.appendChild(card);
+  });
+
+  setTimeout(()=>{
+    document.querySelectorAll(".card-game").forEach(c=>c.classList.remove("flipped"));
+    lockBoard=false;
+  },2000);
+}
+
+function flipCard(card){
+  if(lockBoard||card.classList.contains("flipped")) return;
+  playFlip();
+  card.classList.add("flipped");
+  flippedCards.push(card);
+
+  if(flippedCards.length===2) setTimeout(checkMatch,600);
+}
+
+function checkMatch(){
+  const [a,b]=flippedCards;
+  if(a.dataset.value===b.dataset.value){
+    a.classList.add("matched");
+    b.classList.add("matched");
+  } else {
+    a.classList.add("shake");
+    b.classList.add("shake");
+    setTimeout(()=>{
+      a.classList.remove("flipped","shake");
+      b.classList.remove("flipped","shake");
+    },300);
+  }
+  flippedCards=[];
+  setTimeout(checkWin,400);
+}
+
+function checkWin(){
+  let all=[...document.querySelectorAll(".card-game")];
+  if(all.every(c=>c.classList.contains("flipped"))){
+    setTimeout(()=>{
+      if(level===10){
+        alert("🏆 LEGEND! Tamat semua level!");
+        level=1;
+      } else {
+        level++;
+      }
+      initGame();
+    },300);
+  }
+}
+
+function playFlip(){
+  new Audio("https://www.soundjay.com/buttons/sounds/button-16.mp3").play();
+}
+
+</script>
+</body>
+</html>
